@@ -1549,15 +1549,15 @@
             return isBuy ? Math.ceil(steps) * tick : Math.floor(steps) * tick;
         }
 
-        // 기본폭(%) 원본 실수 산출 수식 (삼시확 40%~50% 공식 동기화)
-        // - (40%타점(38.2%) - 50%타점) / 50%타점 * 100 (최저점과 무관하게 고정)
+        // 기본폭(%) 원본 실수 산출 수식 (삼시확 50%~60% 공식 동기화)
+        // - (50%타점 - 60%타점) / 60%타점 * 100 (최저점과 무관하게 고정)
         function calcAutoWidthRaw(highPrice, lowPrice) {
             if (highPrice > 0 && lowPrice > 0 && highPrice > lowPrice) {
                 const diff = highPrice - lowPrice;
-                const p40 = adjustPrice(highPrice - (diff * 0.382), true);
                 const p50 = adjustPrice(highPrice - (diff * 0.50), true);
-                if (p50 > 0) {
-                    return ((p40 - p50) / p50) * 100;
+                const p60 = adjustPrice(highPrice - (diff * 0.60), true);
+                if (p60 > 0) {
+                    return ((p50 - p60) / p60) * 100;
                 }
             }
             return null;
@@ -1569,7 +1569,7 @@
             return raw !== null ? parseFloat(raw.toFixed(2)) : null;
         }
 
-        // 기존 v3 자동계산 기본폭(최저점 기준 / 50~60% 기준) 데이터를 40~50% 공식으로 자동 마이그레이션
+        // 기존 v3/v4 자동계산 기본폭(최저점 기준 / 40~50% 기준) 데이터를 50~60% 공식으로 자동 마이그레이션
         // (사용자가 수동 입력한 커스텀 기본폭은 그대로 보존)
         function migrateLegacyAutoWidth(item) {
             if (!item || item.high <= 0 || item.low <= 0 || item.high <= item.low) return false;
@@ -1580,17 +1580,17 @@
             const oldLowestW = item.lowest > 0
                 ? parseFloat((((diff / 10) / item.lowest) * 100).toFixed(2))
                 : null;
+            const p40 = adjustPrice(item.high - (diff * 0.382), true);
             const p50 = adjustPrice(item.high - (diff * 0.50), true);
-            const p60 = adjustPrice(item.high - (diff * 0.60), true);
-            const old5060W = p60 > 0
-                ? parseFloat((((p50 - p60) / p60) * 100).toFixed(2))
+            const old4050W = p50 > 0
+                ? parseFloat((((p40 - p50) / p50) * 100).toFixed(2))
                 : null;
 
             const isMissing = item.width <= 0;
             const matchesOldLowest = oldLowestW !== null && Math.abs(item.width - oldLowestW) < 1e-9;
-            const matchesOld5060 = old5060W !== null && Math.abs(item.width - old5060W) < 1e-9;
+            const matchesOld4050 = old4050W !== null && Math.abs(item.width - old4050W) < 1e-9;
 
-            if ((isMissing || matchesOldLowest || matchesOld5060) && Math.abs(item.width - newAuto) >= 1e-9) {
+            if ((isMissing || matchesOldLowest || matchesOld4050) && Math.abs(item.width - newAuto) >= 1e-9) {
                 item.width = newAuto;
                 return true;
             }
@@ -2039,7 +2039,7 @@
 
             item.lowest = val;
 
-            // 기본폭(%)이 비어있는 경우에만 40~50% 공식으로 보완 (최저점 변경 시 기존 기본폭 고정)
+            // 기본폭(%)이 비어있는 경우에만 50~60% 공식으로 보완 (최저점 변경 시 기존 기본폭 고정)
             let widthChanged = false;
             if (item.width <= 0) {
                 const autoWidth = calcAutoWidthPct(item.high, item.low);
